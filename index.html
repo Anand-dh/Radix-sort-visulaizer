@@ -9,7 +9,7 @@
     <style>
         body {
             font-family: 'Inter', sans-serif;
-            background-color: #2c3a57; /* Gray-900 */
+            background-color: #1a202c; /* Gray-900 */
             color: #e2e8f0;
             display: flex;
             justify-content: center;
@@ -42,9 +42,20 @@
             font-weight: bold;
             background-color: #48bb78; /* Green-500 */
             border-radius: 0.5rem;
-            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1-px rgba(0, 0, 0, 0.06);
             transition: all 0.2s ease-in-out;
             font-variant-numeric: tabular-nums; /* Ensures digits align properly */
+        }
+
+        .empty-box {
+            width: 60px;
+            height: 60px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            border: 2px dashed #a0aec0; /* Gray-400 */
+            border-radius: 0.5rem;
+            transition: all 0.2s ease-in-out;
         }
 
         .bucket-container {
@@ -128,10 +139,10 @@
     <!-- Status & Info -->
     <div class="text-center text-gray-400 mb-8">
         <p id="status-text" class="text-2xl font-bold"></p>
-        <div class="flex justify-center items-center gap-4 mt-2">
+        <!-- <div class="flex justify-center items-center gap-4 mt-2">
             <span class="flex items-center"><div class="w-4 h-4 bg-orange-400 rounded-full mr-2"></div> Current Element</span>
             <span class="flex items-center"><div class="w-4 h-4 bg-blue-400 rounded-full mr-2"></div> Sorted/Collected</span>
-        </div>
+        </div> -->
     </div>
     
     <!-- Visualization Container -->
@@ -144,7 +155,7 @@
 <script>
     // Constants and state variables
     const ARRAY_SIZE = 6;
-    const ANIMATION_SPEED_MS = 3000; // Increased speed for slower visualization
+    const ANIMATION_SPEED_MS = 5000; // Increased speed for slower visualization
     const arrayContainer = document.getElementById('array-container');
     const bucketContainer = document.getElementById('bucket-container');
     const generateBtn = document.getElementById('generateBtn');
@@ -209,14 +220,20 @@
         return numStr;
     };
 
-    // Renders the main array
+    // Renders the main array, handling empty spaces
     const renderArray = (arr, highlightIndex = -1, currentExp = null) => {
         arrayContainer.innerHTML = '';
         arr.forEach((item, index) => {
-            const box = document.createElement('div');
-            box.className = `box ${index === highlightIndex ? 'highlighted' : item.state}`;
-            box.innerHTML = currentExp ? getHighlightedNumberHTML(item.value, currentExp) : item.value;
-            arrayContainer.appendChild(box);
+            if (item) {
+                const box = document.createElement('div');
+                box.className = `box ${index === highlightIndex ? 'highlighted' : item.state}`;
+                box.innerHTML = currentExp ? getHighlightedNumberHTML(item.value, currentExp) : item.value;
+                arrayContainer.appendChild(box);
+            } else {
+                const emptyBox = document.createElement('div');
+                emptyBox.className = 'empty-box';
+                arrayContainer.appendChild(emptyBox);
+            }
         });
     };
 
@@ -284,6 +301,7 @@
 
     // Helper function to get the digit at a specific place value (exp)
     const getDigit = (num, exp) => {
+        if (!num) return -1;
         return Math.floor(Math.abs(num) / exp) % 10;
     };
 
@@ -291,7 +309,7 @@
     const radixSort = async () => {
         if (stopSignal) return;
 
-        const maxVal = Math.max(...array.map(item => item.value));
+        const maxVal = Math.max(...array.filter(item => item).map(item => item.value));
         let exp = 1;
 
         while (Math.floor(maxVal / exp) > 0) {
@@ -304,7 +322,7 @@
             
             const digitName = exp === 1 ? 'units' : exp === 10 ? 'tens' : 'hundreds';
             statusText.innerHTML = `Sorting by the <span class="text-purple-400 font-bold">${digitName}</span> digit...`;
-            await delay(ANIMATION_SPEED_MS * 2);
+            await delay(ANIMATION_SPEED_MS);
             
             const buckets = Array.from({ length: 10 }, () => []);
             
@@ -318,15 +336,20 @@
                 const digit = getDigit(array[i].value, exp);
                 buckets[digit].push(array[i]);
                 
+                // Show the element being picked up and its spot becoming empty
                 renderArray(array, i, exp);
-                statusText.innerHTML = `Placing element ${array[i].value} into bucket ${digit}.`;
+                const elementToMove = array[i];
+                array[i] = null;
+                statusText.innerHTML = `Placing element ${elementToMove.value} into bucket ${digit}.`;
                 await delay(ANIMATION_SPEED_MS);
+
+                renderArray(array, -1, exp);
                 renderBuckets(buckets);
             }
             
             // Collect elements from buckets
             statusText.innerHTML = 'Collecting elements from buckets...';
-            await delay(ANIMATION_SPEED_MS * 2);
+            await delay(ANIMATION_SPEED_MS);
             let k = 0;
             for (let i = 0; i < 10; i++) {
                 if (stopSignal) return;
@@ -336,19 +359,23 @@
 
                 while (buckets[i].length > 0) {
                     const item = buckets[i].shift();
+                    
                     array[k] = item;
                     array[k].state = 'collected';
-                    k++;
-                    renderArray(array, k-1);
+                    
+                    renderArray(array, k);
                     renderBuckets(buckets);
                     statusText.innerHTML = `Collecting from bucket ${i}. Current element is ${item.value}.`;
+                    k++;
                     await delay(ANIMATION_SPEED_MS);
                 }
             }
             
             // Reset states for next pass
             for(let i = 0; i < array.length; i++) {
-                array[i].state = 'unsorted';
+                if (array[i]) {
+                    array[i].state = 'unsorted';
+                }
             }
             exp *= 10;
         }
